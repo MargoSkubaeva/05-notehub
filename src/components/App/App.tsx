@@ -1,14 +1,9 @@
 import { useCallback, useState } from 'react';
-import {
-  keepPreviousData,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useDebouncedCallback } from 'use-debounce';
-import toast, { Toaster } from 'react-hot-toast';
+import { Toaster } from 'react-hot-toast';
 
-import { fetchNotes, deleteNote } from '../../services/noteService';
+import { fetchNotes } from '../../services/noteService';
 
 import SearchBox from '../SearchBox/SearchBox';
 import Pagination from '../Pagination/Pagination';
@@ -27,8 +22,6 @@ export default function App() {
   const [search, setSearch] = useState<string>('');
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
-
-  const queryClient = useQueryClient();
 
   const { data, isPending, isError, isSuccess, isPlaceholderData } = useQuery({
     queryKey: ['notes', page, debouncedSearch],
@@ -58,6 +51,10 @@ export default function App() {
     setPage(newPage);
   };
 
+  const handleLastNoteDeleted = (): void => {
+    setPage((previousPage) => Math.max(1, previousPage - 1));
+  };
+
   const openModal = (): void => {
     setIsModalOpen(true);
   };
@@ -65,30 +62,6 @@ export default function App() {
   const closeModal = useCallback((): void => {
     setIsModalOpen(false);
   }, []);
-
-  const deleteMutation = useMutation({
-    mutationFn: deleteNote,
-    onSuccess: async () => {
-      if (notes.length === 1 && page > 1) {
-        setPage((previousPage) => Math.max(1, previousPage - 1));
-      }
-
-      await queryClient.invalidateQueries({
-        queryKey: ['notes'],
-      });
-
-      toast.success('Note deleted successfully');
-    },
-    onError: () => {
-      toast.error('Failed to delete note');
-    },
-  });
-
-  const handleDelete = (id: string): void => {
-    if (!deleteMutation.isPending && !isPlaceholderData) {
-      deleteMutation.mutate(id);
-    }
-  };
 
   return (
     <div className={css.app}>
@@ -113,7 +86,11 @@ export default function App() {
       {isError && <ErrorMessage />}
 
       {!isError && notes.length > 0 && (
-        <NoteList notes={notes} onDelete={handleDelete} />
+        <NoteList
+          notes={notes}
+          onLastNoteDeleted={handleLastNoteDeleted}
+          isPlaceholderData={isPlaceholderData}
+        />
       )}
 
       {isSuccess && !isPlaceholderData && notes.length === 0 && (
